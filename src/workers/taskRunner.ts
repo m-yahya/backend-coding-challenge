@@ -33,11 +33,13 @@ export class TaskRunner {
             const resultRepository = this.taskRepository.manager.getRepository(Result);
             const taskResult = await job.run(task);
             console.log(`Job ${task.taskType} for task ${task.taskId} completed successfully.`);
+            const serializedResult = JSON.stringify(taskResult ?? {});
             const result = new Result();
             result.taskId = task.taskId!;
-            result.data = JSON.stringify(taskResult || {});
+            result.data = serializedResult;
             await resultRepository.save(result);
             task.resultId = result.resultId!;
+            task.output = serializedResult;
             task.status = TaskStatus.Completed;
             task.progress = null;
             await this.taskRepository.save(task);
@@ -47,6 +49,7 @@ export class TaskRunner {
 
             task.status = TaskStatus.Failed;
             task.progress = null;
+            task.output = null;
             await this.taskRepository.save(task);
 
             throw error;
