@@ -63,13 +63,16 @@ export class TaskRunner {
         const currentWorkflow = await workflowRepository.findOne({ where: { workflowId: task.workflow.workflowId }, relations: ['tasks'] });
 
         if (currentWorkflow) {
-            const allCompleted = currentWorkflow.tasks.every(t => t.status === TaskStatus.Completed);
-            const anyFailed = currentWorkflow.tasks.some(t => t.status === TaskStatus.Failed);
+            const tasks = currentWorkflow.tasks ?? [];
+            const allCompleted = tasks.length > 0 && tasks.every(t => t.status === TaskStatus.Completed);
+            const anyFailed = tasks.some(t => t.status === TaskStatus.Failed);
 
             if (anyFailed) {
                 currentWorkflow.status = WorkflowStatus.Failed;
+                currentWorkflow.finalResult = JSON.stringify(this.buildFinalResult(currentWorkflow));
             } else if (allCompleted) {
                 currentWorkflow.status = WorkflowStatus.Completed;
+                currentWorkflow.finalResult = JSON.stringify(this.buildFinalResult(currentWorkflow));
             } else {
                 currentWorkflow.status = WorkflowStatus.InProgress;
             }
@@ -95,5 +98,48 @@ export class TaskRunner {
             return dependency.output;
         }
     }
-}
 
+    private buildFinalResult(workflow: Workflow): Record<string, unknown> {
+        const tasks = workflow.tasks ?? [];
+
+        const taskSummaries = tasks.map((item) => {
+            let parsedOutput: unknown | null = null;
+            if (item.output) {
+                try {
+                    parsedOutput = JSON.parse(item.output);
+                } catch {
+                    parsedOutput = item.output;
+                }
+            }
+
+            const entry: Record<string, unknown> = {
+                taskId: item.taskId,
+                taskType: item.taskType,
+                status: item.status,
+                output: parsedOutput,
+            };
+
+            if (item.status === TaskStatus.Failed) {
+                entry.error = item.progress ?? 'Task failed without any additional details.';
+            } else if (item.status === TaskStatus.Completed && parsedOutput === null) {
+                entry.error = 'Task completed with no output recorded.';
+            }
+
+            return entry;
+        });
+
+        const completedCount = tasks.filter((item) => item.status === TaskStatus.Completed).length;
+        const failedCount = tasks.filter((item) => item.status === TaskStatus.Failed).length;
+
+        return {
+            workflowId: workflow.workflowId,
+            clientId: workflow.clientId,
+            status: workflow.status,
+            finalizedAt: new Date().toISOString(),
+            totalTasks: tasks.length,
+            completedTasks: completedCount,
+            failedTasks: failedCount,
+            tasks: taskSummaries,
+        };
+    }
+}

@@ -78,6 +78,19 @@ Modify the system to support workflows with tasks that depend on the outputs of 
 - Ensure dependent tasks do not execute until their dependencies are completed.
 - Test workflows where tasks are chained through dependencies.
 
+### **4. Ensure Final Workflow Results Are Properly Saved**
+**Objective:**
+Save the aggregated results of all tasks in the workflow as the `finalResult` field of the `Workflow` entity.
+
+#### **Steps:**
+1. Modify the `Workflow` entity to include a `finalResult` field:
+2. Aggregate the outputs of all tasks in the workflow after the last task completes.
+3. Save the aggregated results in the `finalResult` field.
+
+#### **Requirements:**
+- The `finalResult` must include outputs from all completed tasks.
+- Handle cases where tasks fail, and include failure information in the final result.
+
 ## Testing Commands
 
 **1. Happy-path request:**
@@ -195,8 +208,83 @@ reportGeneration|completed|2fae5f1a-174c-4963-8d3d-0cfbedcf365c|{
 }
 ```
 
+**5. Inspect workflow final result after Task 4:**
+```bash
+sqlite3 data/database.sqlite \
+  "SELECT workflowId, status, finalResult FROM workflows ORDER BY workflowId DESC LIMIT 1;"
+```
+
+**Expected Output (manually pretty-print JSON):**
+```bash
+8dc99aca-7fcf-4517-8e44-c264fc01595d|completed|{
+  "workflowId": "8dc99aca-7fcf-4517-8e44-c264fc01595d",
+  "clientId": "client-123",
+  "status": "completed",
+  "finalizedAt": "2025-09-28T09:52:10.127Z",
+  "totalTasks": 4,
+  "completedTasks": 4,
+  "failedTasks": 0,
+  "tasks": [
+    {
+      "taskId": "d43ec697-ecf2-40d2-8afc-63d93c61a927",
+      "taskType": "polygonArea",
+      "status": "completed",
+      "output": { "area": 8363324.273315565, "unit": "squareMeters" }
+    },
+    {
+      "taskId": "3422be4e-c44d-47af-b776-59b550882914",
+      "taskType": "analysis",
+      "status": "completed",
+      "output": "Brazil"
+    },
+    {
+      "taskId": "b334d9f1-c244-4431-9ccf-2cf2dfb68e3d",
+      "taskType": "notification",
+      "status": "completed",
+      "output": {}
+    },
+    {
+      "taskId": "e50e5c04-f8ba-4a70-8715-580e0f9785c7",
+      "taskType": "reportGeneration",
+      "status": "completed",
+      "output": {
+        "workflowId": "8dc99aca-7fcf-4517-8e44-c264fc01595d",
+        "clientId": "client-123",
+        "generatedAt": "2025-09-28T09:52:10.105Z",
+        "totalTasks": 3,
+        "completedTasks": 3,
+        "failedTasks": 0,
+        "tasks": [
+          {
+            "taskId": "d43ec697-ecf2-40d2-8afc-63d93c61a927",
+            "taskType": "polygonArea",
+            "stepNumber": 1,
+            "status": "completed",
+            "output": { "area": 8363324.273315565, "unit": "squareMeters" }
+          },
+          {
+            "taskId": "3422be4e-c44d-47af-b776-59b550882914",
+            "taskType": "analysis",
+            "stepNumber": 2,
+            "status": "completed",
+            "output": "Brazil"
+          },
+          {
+            "taskId": "b334d9f1-c244-4431-9ccf-2cf2dfb68e3d",
+            "taskType": "notification",
+            "stepNumber": 3,
+            "status": "completed",
+            "output": {}
+          }
+        ],
+        "summary": "3 tasks completed, 0 tasks failed"
+      }
+    }
+  ]
+}
+```
+
 ## Next Tasks
-- Persist aggregated final workflow results.
 - Expose workflow status via API.
 - Expose workflow results via API once complete.
 
