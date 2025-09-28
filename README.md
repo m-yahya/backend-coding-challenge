@@ -91,6 +91,48 @@ Save the aggregated results of all tasks in the workflow as the `finalResult` fi
 - The `finalResult` must include outputs from all completed tasks.
 - Handle cases where tasks fail, and include failure information in the final result.
 
+### **5. Create an Endpoint for Getting Workflow Status**
+**Objective:**
+Implement an API endpoint to retrieve the current status of a workflow.
+
+#### **Endpoint Specification:**
+- **URL:** `/workflow/:id/status`
+- **Method:** `GET`
+- **Response Example:**
+   ```json
+   {
+       "workflowId": "3433c76d-f226-4c91-afb5-7dfc7accab24",
+       "status": "in_progress",
+       "completedTasks": 3,
+       "totalTasks": 5
+   }
+   ```
+
+#### **Requirements:**
+- Include the number of completed tasks and the total number of tasks in the workflow.
+- Return a `404` response if the workflow ID does not exist.
+
+### **6. Create an Endpoint for Retrieving Workflow Results**
+**Objective:**
+Implement an API endpoint to retrieve the final results of a completed workflow.
+
+#### **Endpoint Specification:**
+- **URL:** `/workflow/:id/results`
+- **Method:** `GET`
+- **Response Example:**
+   ```json
+   {
+       "workflowId": "3433c76d-f226-4c91-afb5-7dfc7accab24",
+       "status": "completed",
+       "finalResult": "Aggregated workflow results go here"
+   }
+   ```
+
+#### **Requirements:**
+- Return the `finalResult` field of the workflow if it is completed.
+- Return a `404` response if the workflow ID does not exist.
+- Return a `400` response if the workflow is not yet completed.
+
 ## Testing Commands
 
 **1. Happy-path request:**
@@ -284,9 +326,102 @@ sqlite3 data/database.sqlite \
 }
 ```
 
-## Next Tasks
-- Expose workflow status via API.
-- Expose workflow results via API once complete.
+**5. Inspect endpoints after Tasks 5 and 6:**
+Note: Replace `566bb15b-b8d3-46e9-8aca-7524de5d16c6` with workflow ID.
+
+**5.1. Inspect status endpoint**
+```bash
+curl http://localhost:3000/workflow/566bb15b-b8d3-46e9-8aca-7524de5d16c6/status
+```
+
+**Expected Output:**
+```json
+{
+  "workflowId": "566bb15b-b8d3-46e9-8aca-7524de5d16c6",
+  "status": "completed",
+  "completedTasks": 4,
+  "totalTasks": 4
+}
+```
+
+**5.2. Inspect results endpoint**
+```bash
+curl http://localhost:3000/workflow/566bb15b-b8d3-46e9-8aca-7524de5d16c6/results
+```
+
+**Expected Output (manually pretty-print JSON):**
+```json
+{
+  "workflowId": "566bb15b-b8d3-46e9-8aca-7524de5d16c6",
+  "status": "completed",
+  "finalResult": {
+    "workflowId": "566bb15b-b8d3-46e9-8aca-7524de5d16c6",
+    "clientId": "client-123",
+    "status": "completed",
+    "finalizedAt": "2025-09-28T14:31:20.051Z",
+    "totalTasks": 4,
+    "completedTasks": 4,
+    "failedTasks": 0,
+    "tasks": [
+      {
+        "taskId": "269cb38f-9cb9-402e-a9c9-e7c86f04ac92",
+        "taskType": "polygonArea",
+        "status": "completed",
+        "output": { "area": 8363324.273315565, "unit": "squareMeters" }
+      },
+      {
+        "taskId": "b29dfb3e-e00b-4e3c-bb50-7491a9fbc041",
+        "taskType": "analysis",
+        "status": "completed",
+        "output": "Brazil"
+      },
+      {
+        "taskId": "3c7ca258-5cef-4993-9273-1346d8625822",
+        "taskType": "notification",
+        "status": "completed",
+        "output": {}
+      },
+      {
+        "taskId": "6b809e65-1a55-4331-a766-bdf015ff96fd",
+        "taskType": "reportGeneration",
+        "status": "completed",
+        "output": {
+          "workflowId": "566bb15b-b8d3-46e9-8aca-7524de5d16c6",
+          "clientId": "client-123",
+          "generatedAt": "2025-09-28T14:31:20.032Z",
+          "totalTasks": 3,
+          "completedTasks": 3,
+          "failedTasks": 0,
+          "tasks": [
+            {
+              "taskId": "269cb38f-9cb9-402e-a9c9-e7c86f04ac92",
+              "taskType": "polygonArea",
+              "stepNumber": 1,
+              "status": "completed",
+              "output": { "area": 8363324.273315565, "unit": "squareMeters" }
+            },
+            {
+              "taskId": "b29dfb3e-e00b-4e3c-bb50-7491a9fbc041",
+              "taskType": "analysis",
+              "stepNumber": 2,
+              "status": "completed",
+              "output": "Brazil"
+            },
+            {
+              "taskId": "3c7ca258-5cef-4993-9273-1346d8625822",
+              "taskType": "notification",
+              "stepNumber": 3,
+              "status": "completed",
+              "output": {}
+            }
+          ],
+          "summary": "3 tasks completed, 0 tasks failed"
+        }
+      }
+    ]
+  }
+}
+```
 
 ## References Used
 
