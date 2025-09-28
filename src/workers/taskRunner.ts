@@ -4,6 +4,7 @@ import { getJobForTaskType } from '../jobs/JobFactory';
 import {WorkflowStatus} from "../workflows/WorkflowFactory";
 import {Workflow} from "../models/Workflow";
 import {Result} from "../models/Result";
+import { JobContext } from '../jobs/Job';
 
 export enum TaskStatus {
     Queued = 'queued',
@@ -31,7 +32,10 @@ export class TaskRunner {
         try {
             console.log(`Starting job ${task.taskType} for task ${task.taskId}...`);
             const resultRepository = this.taskRepository.manager.getRepository(Result);
-            const taskResult = await job.run(task);
+            const context: JobContext = {
+                dependencyOutput: await this.resolveDependencyOutput(task),
+            };
+            const taskResult = await job.run(task, context);
             console.log(`Job ${task.taskType} for task ${task.taskId} completed successfully.`);
             const serializedResult = JSON.stringify(taskResult ?? {});
             const result = new Result();
@@ -73,4 +77,23 @@ export class TaskRunner {
             await workflowRepository.save(currentWorkflow);
         }
     }
+
+    private async resolveDependencyOutput(task: Task): Promise<unknown | undefined> {
+        if (!task.dependencyTaskId) {
+            return undefined;
+        }
+
+        const dependency = task.dependency ?? await this.taskRepository.findOne({ where: { taskId: task.dependencyTaskId } });
+
+        if (!dependency || dependency.output == null) {
+            return undefined;
+        }
+
+        try {
+            return JSON.parse(dependency.output);
+        } catch {
+            return dependency.output;
+        }
+    }
 }
+

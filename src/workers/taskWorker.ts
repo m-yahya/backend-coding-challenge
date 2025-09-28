@@ -7,15 +7,36 @@ export async function taskWorker() {
     const taskRunner = new TaskRunner(taskRepository);
 
     while (true) {
-        const task = await taskRepository.findOne({
+        const queuedTasks = await taskRepository.find({
             where: { status: TaskStatus.Queued },
-            relations: ['workflow'] // Ensure workflow is loaded
+            relations: ['workflow', 'dependency'], // Ensure workflow is loaded
+            order: { stepNumber: 'ASC' },
         });
 
-        if (task) {
-            try {
-                await taskRunner.run(task);
+        let runnableTask: Task | null = null;
 
+        for (const task of queuedTasks) {
+            if (task.dependency) {
+                if (task.dependency.status === TaskStatus.Failed) {
+                    task.status = TaskStatus.Failed;
+                    task.progress = `Dependency task ${task.dependency.taskId} failed.`;
+                    task.output = null;
+                    await taskRepository.save(task);
+                    continue;
+                }
+
+                if (task.dependency.status !== TaskStatus.Completed) {
+                    continue;
+                }
+            }
+
+            runnableTask = task;
+            break;
+        }
+
+        if (runnableTask) {
+            try {
+                await taskRunner.run(runnableTask);
             } catch (error) {
                 console.error('Task execution failed. Task status has already been updated by TaskRunner.');
                 console.error(error);

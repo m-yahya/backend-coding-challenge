@@ -1,4 +1,4 @@
-import { Job } from "./Job";
+import { Job, JobContext } from "./Job";
 import { Task } from "../models/Task";
 import { area } from "@turf/turf";
 import { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson";
@@ -9,7 +9,7 @@ interface PolygonAreaResult {
 }
 
 export class PolygonAreaJob implements Job {
-  async run(task: Task): Promise<PolygonAreaResult> {
+  async run(task: Task, _context?: JobContext): Promise<PolygonAreaResult> {
     if (!task.geoJson) {
       throw new Error("Task is missing geoJson payload.");
     }

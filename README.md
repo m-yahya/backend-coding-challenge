@@ -64,6 +64,20 @@ Create a new job class to generate a report by aggregating the outputs of multip
 - Ensure the job runs only after all preceding tasks are complete.
 - Handle cases where tasks fail, and include error information in the report.
 
+### **3. Support Interdependent Tasks in Workflows**
+**Objective:**
+Modify the system to support workflows with tasks that depend on the outputs of earlier tasks.
+
+#### **Steps:**
+1. Update the `Task` entity to include a `dependency` field that references another task
+2. Modify the `TaskRunner` to wait for dependent tasks to complete and pass their outputs as inputs to the current task.
+3. Extend the workflow YAML format to specify task dependencies (e.g., `dependsOn`).
+4. Update the `WorkflowFactory` to parse dependencies and create tasks accordingly.
+
+#### **Requirements:**
+- Ensure dependent tasks do not execute until their dependencies are completed.
+- Test workflows where tasks are chained through dependencies.
+
 ## Testing Commands
 
 **1. Happy-path request:**
@@ -136,8 +150,52 @@ afe7195c-2103-475d-985b-8fa66e719cfc|{
 }
 ```
 
+**4. Inspect dependency chain after Task 3:**
+```bash
+sqlite3 data/database.sqlite \
+  "SELECT taskType, status, dependencyTaskId, output FROM tasks ORDER BY stepNumber;"
+```
+
+**Example Output (manually pretty-print JSON):**
+```bash
+polygonArea|completed||{"area":8363324.273315565,"unit":"squareMeters"}
+analysis|completed|445a1bb0-ac17-4a56-93df-38cb46874f1d|"Brazil"
+notification|completed|e8b855cd-4193-4f71-9ec5-128d046c34c3|{}
+reportGeneration|completed|2fae5f1a-174c-4963-8d3d-0cfbedcf365c|{
+  "workflowId": "5fcd7afd-5de0-4d94-ab13-5602818d3b07",
+  "clientId": "client-123",
+  "generatedAt": "2025-09-28T08:30:24.246Z",
+  "totalTasks": 3,
+  "completedTasks": 3,
+  "failedTasks": 0,
+  "tasks": [
+    {
+      "taskId": "445a1bb0-ac17-4a56-93df-38cb46874f1d",
+      "taskType": "polygonArea",
+      "stepNumber": 1,
+      "status": "completed",
+      "output": { "area": 8363324.273315565, "unit": "squareMeters" }
+    },
+    {
+      "taskId": "e8b855cd-4193-4f71-9ec5-128d046c34c3",
+      "taskType": "analysis",
+      "stepNumber": 2,
+      "status": "completed",
+      "output": "Brazil"
+    },
+    {
+      "taskId": "2fae5f1a-174c-4963-8d3d-0cfbedcf365c",
+      "taskType": "notification",
+      "stepNumber": 3,
+      "status": "completed",
+      "output": {}
+    }
+  ],
+  "summary": "3 tasks completed, 0 tasks failed"
+}
+```
+
 ## Next Tasks
-- Support interdependent tasks within workflows.
 - Persist aggregated final workflow results.
 - Expose workflow status via API.
 - Expose workflow results via API once complete.

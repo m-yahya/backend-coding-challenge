@@ -15,6 +15,7 @@ export enum WorkflowStatus {
 interface WorkflowStep {
     taskType: string;
     stepNumber: number;
+    dependsOn?: number;
 }
 
 interface WorkflowDefinition {
@@ -55,7 +56,36 @@ export class WorkflowFactory {
             return task;
         });
 
-        await taskRepository.save(tasks);
+        const savedTasks = await taskRepository.save(tasks);
+        const tasksByStep = new Map<number, Task>();
+        savedTasks.forEach(task => tasksByStep.set(task.stepNumber, task));
+
+        const tasksToUpdate: Task[] = [];
+
+        workflowDef.steps.forEach((step, index) => {
+            if (step.dependsOn === undefined) {
+                return;
+            }
+
+            if (step.dependsOn >= step.stepNumber) {
+                throw new Error(`Step ${step.stepNumber} cannot depend on step ${step.dependsOn}.`);
+            }
+
+            const currentTask = savedTasks[index];
+            const dependency = tasksByStep.get(step.dependsOn);
+
+            if (!dependency) {
+                throw new Error(`Dependency step ${step.dependsOn} not found for step ${step.stepNumber}.`);
+            }
+
+            currentTask.dependencyTaskId = dependency.taskId;
+            currentTask.dependency = dependency;
+            tasksToUpdate.push(currentTask);
+        });
+
+        if (tasksToUpdate.length > 0) {
+            await taskRepository.save(tasksToUpdate);
+        }
 
         return savedWorkflow;
     }

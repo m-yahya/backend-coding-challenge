@@ -1,4 +1,4 @@
-import { Job } from "./Job";
+import { Job, JobContext } from "./Job";
 import { Task } from "../models/Task";
 import { AppDataSource } from "../data-source";
 
@@ -22,7 +22,7 @@ interface WorkflowReport {
 }
 
 export class ReportGenerationJob implements Job {
-  async run(task: Task): Promise<WorkflowReport> {
+  async run(task: Task, _context?: JobContext): Promise<WorkflowReport> {
     if (!task.workflow) {
       throw new Error("Workflow must be loaded for report generation.");
     }
